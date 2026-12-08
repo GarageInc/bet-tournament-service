@@ -2,6 +2,7 @@ import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'crypto';
 import configuration from '../config/configuration';
+import { MetricsModule } from '../metrics/metrics.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { LeaderboardModule } from './leaderboard.module';
@@ -19,6 +20,7 @@ describeDb('LeaderboardService (postgres)', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({ isGlobal: true, load: [configuration] }),
+        MetricsModule,
         PrismaModule,
         LeaderboardModule,
       ],
@@ -28,7 +30,7 @@ describeDb('LeaderboardService (postgres)', () => {
   });
 
   afterAll(async () => {
-    await prisma.$disconnect();
+    await prisma?.$disconnect();
   });
 
   beforeEach(async () => {

@@ -1,8 +1,10 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { ApiKeyGuard } from '../auth/api-key.guard';
 import { SimDemoDto, SimRollbackDto, SimSettleDto } from './sim.dto';
 import { SimService } from './sim.service';
 
 @Controller('sim')
+@UseGuards(ApiKeyGuard)
 export class SimController {
   constructor(private readonly sim: SimService) {}
 

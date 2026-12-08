@@ -19,6 +19,9 @@ export type AppConfig = {
   /** Optional Redis URL for O(log N) leaderboard rank projection. */
   redisUrl: string | null;
   redisLeaderboardKey: string;
+  redisReconcileIntervalMs: number;
+  /** When set, HTTP mutating/read APIs require matching X-Api-Key. */
+  apiKey: string | null;
 };
 
 function parseFx(raw: string | undefined): Record<string, string> {
@@ -118,5 +121,10 @@ export default (): AppConfig => {
     redisUrl: process.env.REDIS_URL?.trim() ? process.env.REDIS_URL.trim() : null,
     redisLeaderboardKey:
       process.env.REDIS_LEADERBOARD_KEY?.trim() || 'tournament:leaderboard',
+    redisReconcileIntervalMs: positiveInt(
+      process.env.REDIS_RECONCILE_INTERVAL_MS,
+      60_000,
+    ),
+    apiKey: process.env.API_KEY?.trim() ? process.env.API_KEY.trim() : null,
   };
 };

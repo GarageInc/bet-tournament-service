@@ -4,6 +4,7 @@ import amqp from 'amqplib';
 import { randomUUID } from 'crypto';
 import configuration from '../config/configuration';
 import { LeaderboardModule } from '../leaderboard/leaderboard.module';
+import { MetricsModule } from '../metrics/metrics.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { ROUTING_SETTLED } from '../scoring/events';
@@ -16,13 +17,14 @@ const describeBroker =
 
 describeBroker('RabbitMqConsumer (broker)', () => {
   let prisma: PrismaService;
-  let consumer: RabbitMqConsumer;
+  let moduleRef: Awaited<ReturnType<ReturnType<typeof Test.createTestingModule>['compile']>>;
 
   beforeAll(async () => {
     process.env.RABBITMQ_DISABLED = 'false';
-    const moduleRef = await Test.createTestingModule({
+    moduleRef = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({ isGlobal: true, load: [configuration] }),
+        MetricsModule,
         PrismaModule,
         LeaderboardModule,
         ScoringModule,
@@ -31,13 +33,12 @@ describeBroker('RabbitMqConsumer (broker)', () => {
     }).compile();
 
     prisma = moduleRef.get(PrismaService);
-    consumer = moduleRef.get(RabbitMqConsumer);
     await moduleRef.init();
   }, 60_000);
 
   afterAll(async () => {
-    await consumer.onModuleDestroy();
-    await prisma.$disconnect();
+    await moduleRef?.close();
+    await prisma?.$disconnect();
   });
 
   beforeEach(async () => {

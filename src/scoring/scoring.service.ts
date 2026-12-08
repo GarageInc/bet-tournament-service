@@ -4,6 +4,7 @@ import { BetStatus, Prisma } from '@prisma/client';
 import { withWriteRetry } from '../common/retry';
 import { AppConfig } from '../config/configuration';
 import { LeaderboardRankStore } from '../leaderboard/leaderboard-rank.store';
+import { MetricsService } from '../metrics/metrics.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { BetRollbackEvent, BetSettledEvent } from './events';
 import {
@@ -29,6 +30,7 @@ export class ScoringService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<AppConfig, true>,
     private readonly ranks: LeaderboardRankStore,
+    private readonly metrics: MetricsService,
   ) {}
 
   async applySettled(
@@ -95,6 +97,7 @@ export class ScoringService {
     );
 
     await this.syncRankProjection(result);
+    this.recordSettleMetrics(result);
     return result;
   }
 
@@ -185,6 +188,7 @@ export class ScoringService {
     );
 
     await this.syncRankProjection(result);
+    this.recordRollbackMetrics(result);
     return result;
   }
 
@@ -195,10 +199,24 @@ export class ScoringService {
     await this.ranks.applyDelta(result.playerId, result.pointsDelta);
   }
 
+  private recordSettleMetrics(result: ApplyResult): void {
+    if (result.outcome === 'applied') this.metrics.inc('settleApplied');
+    else if (result.outcome === 'duplicate') this.metrics.inc('settleDuplicate');
+    else this.metrics.inc('settleIgnored');
+  }
+
+  private recordRollbackMetrics(result: ApplyResult): void {
+    if (result.outcome === 'applied') this.metrics.inc('rollbackApplied');
+    else if (result.outcome === 'duplicate')
+      this.metrics.inc('rollbackDuplicate');
+    else this.metrics.inc('rollbackIgnored');
+  }
+
   private withDbRetry<T>(run: () => Promise<T>): Promise<T> {
     return withWriteRetry(run, {
       maxAttempts: this.config.get('dbWriteMaxAttempts', { infer: true }),
       baseDelayMs: this.config.get('dbWriteRetryBaseMs', { infer: true }),
+      onRetry: () => this.metrics.inc('writeRetries'),
     });
   }
 

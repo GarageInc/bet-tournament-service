@@ -16,4 +16,7 @@ export abstract class LeaderboardRankStore {
 
   /** Optional warm-up / rebuild from authoritative rows. */
   rebuild?(rows: Array<{ playerId: string; points: bigint }>): Promise<void>;
+
+  /** Members with positive score in the projection; null if unavailable. */
+  cardinality?(): Promise<number | null>;
 }

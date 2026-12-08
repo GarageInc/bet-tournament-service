@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import configuration from './config/configuration';
 import { LeaderboardModule } from './leaderboard/leaderboard.module';
 import { MessagingModule } from './messaging/messaging.module';
+import { MetricsModule } from './metrics/metrics.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ScoringModule } from './scoring/scoring.module';
 import { SimModule } from './sim/sim.module';
@@ -13,6 +14,7 @@ import { SimModule } from './sim/sim.module';
       isGlobal: true,
       load: [configuration],
     }),
+    MetricsModule,
     PrismaModule,
     LeaderboardModule,
     ScoringModule,

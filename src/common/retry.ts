@@ -3,6 +3,7 @@ import { isRetryableWriteConflict } from './prisma-errors';
 export type RetryOptions = {
   maxAttempts: number;
   baseDelayMs: number;
+  onRetry?: () => void;
 };
 
 function sleep(ms: number): Promise<void> {
@@ -23,6 +24,7 @@ export async function withWriteRetry<T>(
       if (!isRetryableWriteConflict(err) || attempt >= options.maxAttempts) {
         throw err;
       }
+      options.onRetry?.();
       const jitter = Math.floor(Math.random() * options.baseDelayMs);
       await sleep(options.baseDelayMs * attempt + jitter);
     }

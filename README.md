@@ -93,10 +93,11 @@ npm run producer -- demo
 | Method | Path | Headers | Description |
 | --- | --- | --- | --- |
 | GET | `/` | — | Local sim UI (static) |
-| GET | `/leaderboard` | `X-Player-Id` (UUID) | Top-100 + `me` |
+| GET | `/leaderboard` | `X-Player-Id` (UUID); optional `X-Api-Key` | Top-100 + `me` |
 | GET | `/health` | — | Liveness |
-| POST | `/sim/settle` | JSON body | Apply settle (demo) |
-| POST | `/sim/rollback` | JSON body | Apply rollback (demo) |
+| GET | `/metrics` | — | In-process counters / latency |
+| POST | `/sim/settle` | JSON body; optional `X-Api-Key` | Apply settle (demo) |
+| POST | `/sim/rollback` | JSON body; optional `X-Api-Key` | Apply rollback (demo) |
 | POST | `/sim/demo` | `{ "mode": "quick"\|"full" }` | Seed demo data |
 
 ![Local sim walkthrough](./docs/demo/walkthrough.gif)

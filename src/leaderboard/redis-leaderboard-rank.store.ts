@@ -164,6 +164,19 @@ export class RedisLeaderboardRankStore
     await pipeline.exec();
   }
 
+  async cardinality(): Promise<number | null> {
+    const client = this.client;
+    if (!client) {
+      return null;
+    }
+    const key = this.config.get('redisLeaderboardKey', { infer: true });
+    try {
+      return await client.zcard(key);
+    } catch {
+      return null;
+    }
+  }
+
   private async rebuildFromPostgres(): Promise<void> {
     const rows = await this.prisma.playerScore.findMany({
       select: { playerId: true, points: true },

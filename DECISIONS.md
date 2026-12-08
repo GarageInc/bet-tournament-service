@@ -86,7 +86,7 @@ Questions that came up while building the interview task, and the choices made.
 
 ## 10. What we explicitly did not build
 
-- AuthN beyond trusting `X-Player-Id` (assumed edge gateway in real deployment).
-- Multi-tournament / seasons (single global ladder).
+- Full JWT/mTLS (optional shared `API_KEY` via `X-Api-Key` when configured).
+- Multi-tournament / seasons (single global ladder; Redis key is still one ZSET).
 - Live FX providers.
-- Redis leaderboard cache (documented as next scale step).
+- OpenTelemetry export (in-process `/metrics` only).

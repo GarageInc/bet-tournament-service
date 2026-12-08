@@ -1,6 +1,5 @@
 # Backlog
 
-- [ ] Tournament / season id dimension
-- [ ] Gateway auth for `X-Player-Id` (mTLS / JWT) in real deployments
-- [ ] Metrics (settle latency, DLQ depth), tracing
-- [ ] Periodic Redis↔Postgres reconciler job for drift detection
+- [ ] Tournament / season id dimension (multi-ladder schema)
+- [ ] Richer auth than optional `API_KEY` (mTLS / JWT at the edge)
+- [ ] OpenTelemetry tracing export

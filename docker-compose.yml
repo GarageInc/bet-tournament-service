@@ -68,6 +68,7 @@ services:
       LEADERBOARD_TOP_N: 100
       SIM_PUBLISH_TO_RABBIT: "false"
       REDIS_URL: redis://redis:6379
+      REDIS_RECONCILE_INTERVAL_MS: 60000
       FX_TO_USD: '{"USD":"1","EUR":"1.08","GBP":"1.27","RUB":"0.011"}'
     command: sh -c "npx prisma generate && npm run start:dev"
     ports:

@@ -3,7 +3,9 @@ import {
   Controller,
   Get,
   Headers,
+  UseGuards,
 } from '@nestjs/common';
+import { ApiKeyGuard } from '../auth/api-key.guard';
 import { LeaderboardService } from './leaderboard.service';
 
 const UUID_RE =
@@ -14,6 +16,7 @@ export class LeaderboardController {
   constructor(private readonly leaderboard: LeaderboardService) {}
 
   @Get('leaderboard')
+  @UseGuards(ApiKeyGuard)
   async getLeaderboard(@Headers('x-player-id') playerId: string | undefined) {
     if (!playerId) {
       throw new BadRequestException('X-Player-Id header is required');
