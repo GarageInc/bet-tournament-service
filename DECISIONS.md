@@ -51,11 +51,9 @@ Questions that came up while building the interview task, and the choices made.
 
 - Aggregate table `player_scores(player_id, points)` with index `(points DESC, player_id ASC)`.
 - Top-100: index-only friendly `ORDER BY … LIMIT 100`.
-- Player rank: Prisma `playerScore.count` of rows strictly ahead (same tie-break as sort) — no raw SQL. Fine for typical sizes; for extreme hot-path scale, add Redis ZSET (noted below).
+- Player rank: `LeaderboardRankStore` — Postgres Prisma `count` by default; optional Redis ZSET when `REDIS_URL` is set (rebuild-on-empty, fall back to Postgres on errors). Tie-break stays `points DESC, playerId ASC`.
 
-**Why:** task stack is NestJS + PostgreSQL + RabbitMQ — do not force Redis for the take-home. Design keeps a single write path so a Redis projection can be added without changing event semantics.
-
-**Scale follow-ups (not implemented):** Redis ZINCRBY on settle/rollback; periodic reconcile from Postgres; read-through cache for top-100; partition/shard by tournament id if multi-tournament.
+**Why:** Postgres remains source of truth; Redis is an optional O(log N) projection, not required to boot the service.
 
 ## 7. Money types
 
@@ -80,8 +78,11 @@ Questions that came up while building the interview task, and the choices made.
 - No open admin routes; producer is a CLI, not a public HTTP publish API.
 - Secrets only via env; `.env` gitignored; hooks/scans from boilerplate retained.
 - Prefetch capped (`RABBITMQ_PREFETCH`, default 10) so consumers do not overload DB.
-- Invalid / incomplete messages go to DLQ (`x-max-length`); transient DB conflicts retry in-process then requeue.
+- Incomplete messages go to versioned DLQ `${queue}.dlq.v2` with `x-max-length` (avoids PRECONDITION_FAILED on older uncapped queues).
+- Transient DB conflicts retry in-process then requeue.
 - `/sim` applies scoring in-process; Rabbit mirror is opt-in (`SIM_PUBLISH_TO_RABBIT`) via a long-lived publisher.
+- Event money fields are **decimal strings only** (JSON numbers rejected — float hazard).
+- Prisma `DATABASE_URL` gets `connection_limit` + Postgres `statement_timeout` / `lock_timeout` unless already set.
 
 ## 10. What we explicitly did not build
 

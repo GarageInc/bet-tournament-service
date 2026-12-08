@@ -93,10 +93,15 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
       await this.channel.assertExchange(`${exchange}.dlx`, 'topic', {
         durable: true,
       });
-      // Keep DLQ args stable across deploys (changing x-max-length on an
-      // existing queue makes RabbitMQ reject assertQueue).
-      await this.channel.assertQueue(`${queue}.dlq`, { durable: true });
-      await this.channel.bindQueue(`${queue}.dlq`, `${exchange}.dlx`, '#');
+      // Versioned DLQ name so x-max-length can be set on fresh queues without
+      // PRECONDITION_FAILED against older uncapped `.dlq` declarations.
+      const dlq = `${queue}.dlq.v2`;
+      const dlqMax = this.config.get('rabbitmqDlqMaxLength', { infer: true });
+      await this.channel.assertQueue(dlq, {
+        durable: true,
+        arguments: { 'x-max-length': dlqMax },
+      });
+      await this.channel.bindQueue(dlq, `${exchange}.dlx`, '#');
       await this.channel.assertQueue(queue, {
         durable: true,
         arguments: {

@@ -1,11 +1,17 @@
 import { z } from 'zod';
 
+/** Decimal amounts as strings only — JSON numbers lose precision before Decimal. */
+const decimalString = z
+  .string()
+  .min(1)
+  .regex(/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/, 'must be a decimal string');
+
 export const betSettledSchema = z.object({
   betId: z.string().uuid(),
   playerId: z.string().uuid(),
   currency: z.string().min(1).max(16),
-  stake: z.union([z.string(), z.number()]),
-  winAmount: z.union([z.string(), z.number()]),
+  stake: decimalString,
+  winAmount: decimalString,
   settledAt: z.string().datetime({ offset: true }).or(z.string().datetime()),
 });
 
@@ -16,8 +22,8 @@ export const betRollbackSchema = z.object({
   betId: z.string().uuid(),
   playerId: z.string().uuid().optional(),
   currency: z.string().min(1).max(16).optional(),
-  stake: z.union([z.string(), z.number()]).optional(),
-  winAmount: z.union([z.string(), z.number()]).optional(),
+  stake: decimalString.optional(),
+  winAmount: decimalString.optional(),
   settledAt: z.string().optional(),
 });
 

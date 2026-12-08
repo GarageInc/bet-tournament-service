@@ -2,6 +2,7 @@ import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'crypto';
 import configuration from '../config/configuration';
+import { LeaderboardModule } from '../leaderboard/leaderboard.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -17,10 +18,12 @@ describeDb('ScoringService (postgres)', () => {
   let prisma: PrismaService;
 
   beforeAll(async () => {
+    process.env.RABBITMQ_DISABLED = 'true';
     const moduleRef = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({ isGlobal: true, load: [configuration] }),
         PrismaModule,
+        LeaderboardModule,
       ],
       providers: [ScoringService],
     }).compile();

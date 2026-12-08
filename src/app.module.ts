@@ -14,9 +14,9 @@ import { SimModule } from './sim/sim.module';
       load: [configuration],
     }),
     PrismaModule,
+    LeaderboardModule,
     ScoringModule,
     MessagingModule,
-    LeaderboardModule,
     SimModule,
   ],
 })

@@ -106,9 +106,11 @@ npm run producer -- demo
 
 - Ledger keyed by `betId`; `processed_messages` written in the **same** transaction as score changes.
 - `READ COMMITTED` + bounded retries on write conflicts (`P2034` / `P2002`).
-- Prefetch default 10; durable queues; DLX/DLQ (`x-max-length`) for poison / incomplete messages.
-- Leaderboard via Prisma (top-N + count-ahead rank); Redis ZSET optional next step in DECISIONS.md.
-- Domain decisions live in pure `ledger-decision` (unit-tested); no raw SQL in scoring/leaderboard paths.
+- Prefetch default 10; durable queues; capped DLQ `${queue}.dlq.v2`.
+- Leaderboard: Prisma by default; set `REDIS_URL` for ZSET projection (falls back to Postgres).
+- Pool + `statement_timeout` / `lock_timeout` applied via `DATABASE_URL` helpers.
+- Settle payloads: decimal **strings** only for `stake` / `winAmount`.
+- Domain decisions in pure `ledger-decision`; no raw SQL in scoring/leaderboard paths.
 
 ## Checks
 

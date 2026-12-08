@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { BetStatus, Prisma } from '@prisma/client';
 import { withWriteRetry } from '../common/retry';
 import { AppConfig } from '../config/configuration';
+import { LeaderboardRankStore } from '../leaderboard/leaderboard-rank.store';
 import { PrismaService } from '../prisma/prisma.service';
 import { BetRollbackEvent, BetSettledEvent } from './events';
 import {
@@ -13,7 +14,7 @@ import {
 import { winAmountToPoints } from './money';
 
 export type ApplyResult =
-  | { outcome: 'applied'; pointsDelta: bigint }
+  | { outcome: 'applied'; pointsDelta: bigint; playerId: string }
   | { outcome: 'duplicate' }
   | { outcome: 'ignored'; reason: string };
 
@@ -27,6 +28,7 @@ export class ScoringService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<AppConfig, true>,
+    private readonly ranks: LeaderboardRankStore,
   ) {}
 
   async applySettled(
@@ -37,7 +39,7 @@ export class ScoringService {
     const points = winAmountToPoints(event.winAmount, event.currency, fx);
     const settledAt = new Date(event.settledAt);
 
-    return this.withDbRetry(() =>
+    const result = await this.withDbRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
           if (await this.alreadyProcessed(tx, options.messageId)) {
@@ -61,8 +63,8 @@ export class ScoringService {
               betId: event.betId,
               playerId: event.playerId,
               currency: event.currency.toUpperCase(),
-              stake: new Prisma.Decimal(String(event.stake)),
-              winAmount: new Prisma.Decimal(String(event.winAmount)),
+              stake: new Prisma.Decimal(event.stake),
+              winAmount: new Prisma.Decimal(event.winAmount),
               pointsAwarded: decision.points,
               status: BetStatus.SETTLED,
               settledAt,
@@ -78,7 +80,11 @@ export class ScoringService {
           }
 
           await this.markProcessed(tx, options);
-          return { outcome: 'applied' as const, pointsDelta: decision.points };
+          return {
+            outcome: 'applied' as const,
+            pointsDelta: decision.points,
+            playerId: event.playerId,
+          };
         },
         {
           isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
@@ -87,13 +93,16 @@ export class ScoringService {
         },
       ),
     );
+
+    await this.syncRankProjection(result);
+    return result;
   }
 
   async applyRollback(
     event: BetRollbackEvent,
     options: ApplyOptions = {},
   ): Promise<ApplyResult> {
-    return this.withDbRetry(() =>
+    const result = await this.withDbRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
           if (await this.alreadyProcessed(tx, options.messageId)) {
@@ -121,8 +130,8 @@ export class ScoringService {
                 betId: event.betId,
                 playerId: event.playerId!,
                 currency: (event.currency ?? 'USD').toUpperCase(),
-                stake: new Prisma.Decimal(String(event.stake ?? 0)),
-                winAmount: new Prisma.Decimal(String(event.winAmount ?? 0)),
+                stake: new Prisma.Decimal(event.stake ?? '0'),
+                winAmount: new Prisma.Decimal(event.winAmount ?? '0'),
                 pointsAwarded: 0n,
                 status: BetStatus.ROLLED_BACK,
                 settledAt: event.settledAt
@@ -131,7 +140,11 @@ export class ScoringService {
               },
             });
             await this.markProcessed(tx, options);
-            return { outcome: 'applied' as const, pointsDelta: 0n };
+            return {
+              outcome: 'applied' as const,
+              pointsDelta: 0n,
+              playerId: event.playerId!,
+            };
           }
 
           await tx.betLedger.update({
@@ -160,6 +173,7 @@ export class ScoringService {
           return {
             outcome: 'applied' as const,
             pointsDelta: -decision.points,
+            playerId: decision.playerId,
           };
         },
         {
@@ -169,6 +183,16 @@ export class ScoringService {
         },
       ),
     );
+
+    await this.syncRankProjection(result);
+    return result;
+  }
+
+  private async syncRankProjection(result: ApplyResult): Promise<void> {
+    if (result.outcome !== 'applied' || result.pointsDelta === 0n) {
+      return;
+    }
+    await this.ranks.applyDelta(result.playerId, result.pointsDelta);
   }
 
   private withDbRetry<T>(run: () => Promise<T>): Promise<T> {
@@ -182,7 +206,7 @@ export class ScoringService {
     tx: Prisma.TransactionClient,
     betId: string,
   ): Promise<LedgerSnapshot | null> {
-    const row = await tx.betLedger.findUnique({
+    return tx.betLedger.findUnique({
       where: { betId },
       select: {
         status: true,
@@ -190,7 +214,6 @@ export class ScoringService {
         playerId: true,
       },
     });
-    return row;
   }
 
   private async alreadyProcessed(
