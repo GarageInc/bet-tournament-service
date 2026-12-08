@@ -40,7 +40,7 @@ alwaysApply: false
 
 - Subject = what; body = **why**, what you rejected, non-obvious constraints
 - Link issue/incident when one exists (`Fixes #123` / `Refs #123`)
-- **Never** add `Co-Authored-By` for an AI, Claude session URLs, or “Generated with …” footers unless the user explicitly asks
+- **Never** add AI attribution to commits or PRs: no `Co-Authored-By` for Cursor / Claude / Copilot / Codex / GPT / Grok / etc., no “Generated with …”, no model session links. Local `commit-msg` hook strips these; CI `check-commit-messages.sh` rejects them.
 
 ### History hygiene
 

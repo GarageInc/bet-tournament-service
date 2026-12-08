@@ -21,7 +21,7 @@ Why this change. Constraints or alternatives rejected.
 ```
 
 5. Commit with a HEREDOC (no `--no-verify` unless the user explicitly orders it).
-6. Never add `Co-Authored-By` for an AI, Claude links, or “Generated with …” lines unless asked.
+6. Never add AI attribution (`Co-Authored-By: Cursor|Claude|…`, “Generated with …”, model session links). The commit-msg hook strips them; do not re-add.
 7. `git status` after to confirm cleanliness.
 
 ## Message quality bar

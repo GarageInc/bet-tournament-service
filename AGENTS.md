@@ -29,7 +29,7 @@ docker compose up -d postgres rabbitmq
 
 - Ask when unclear; surgical diffs; check-first (failing test → fix).
 - Update README / DECISIONS / this file when behavior changes (same task).
-- Unfinished work → `docs/backlog.md`. No AI `Co-Authored-By` / “Generated with …” footers.
+- Unfinished work → `docs/backlog.md`. Never AI attribution in commits/PRs (`Co-Authored-By: Cursor|Claude|…`, “Generated with …”).
 - Prefer PRs into `main`; no force-push / `--no-verify` / direct prod deploys from agents.
 
 ---

@@ -24,7 +24,7 @@ If any gate is BLOCK / NOT READY / request changes → **stop** and report. Do n
 
 - Title = good Conventional Commit subject (`fix(spot): …`)
 - Fill **Why / What / Verification / Risk / Docs / Size** from the template — no “see commits”
-- No Claude session links or “Generated with …” unless the user asks
+- No AI attribution in PR body or commits (`Co-Authored-By`, “Generated with …”, Cursor/Claude/Copilot session links)
 
 ## Never
 

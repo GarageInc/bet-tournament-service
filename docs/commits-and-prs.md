@@ -14,7 +14,7 @@ refactor(scope): restructure without behavior change
 ```
 
 - Imperative subject; body = why
-- One logical change; no AI `Co-Authored-By` / “Generated with …” unless asked
+- One logical change; **never** AI `Co-Authored-By` (Cursor/Claude/…) or “Generated with …” — stripped by `.githooks/commit-msg`, blocked by `scripts/check-commit-messages.sh`
 - Squash noisy WIP before merge; keep meaningful multi-step history when bisect/rollback needs it
 
 ### PR

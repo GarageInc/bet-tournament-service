@@ -74,6 +74,8 @@ jobs:
       - run: npx prisma migrate deploy
       - run: npm run typecheck
       - run: npm test
+      - name: Reject AI commit attribution
+        run: bash ./scripts/check-commit-messages.sh HEAD~50..HEAD
 
   agent-control-plane:
     runs-on: ubuntu-latest
