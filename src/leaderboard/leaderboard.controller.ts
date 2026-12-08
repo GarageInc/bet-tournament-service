@@ -26,9 +26,4 @@ export class LeaderboardController {
     }
     return this.leaderboard.getLeaderboard(playerId);
   }
-
-  @Get('health')
-  health() {
-    return { ok: true };
-  }
 }

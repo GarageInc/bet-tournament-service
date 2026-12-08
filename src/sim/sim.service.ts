@@ -79,6 +79,9 @@ export class SimService {
   async demo(dto: SimDemoDto) {
     const count = dto.mode === 'full' ? 15 : 9;
     const players = [randomUUID(), randomUUID(), randomUUID()];
+    // Distinct per-seat bases so repeated demos never mint the same totals
+    // (old formula made player#2 always land on 109).
+    const seatBase = [11, 29, 47];
     const applied: Array<{
       betId: string;
       playerId: string;
@@ -88,10 +91,11 @@ export class SimService {
     }> = [];
 
     for (let i = 0; i < count; i++) {
+      const seat = i % players.length;
       const betId = randomUUID();
-      const playerId = players[i % players.length];
-      const currency = i % 4 === 0 ? 'EUR' : 'USD';
-      const winAmount = String(10 + i * 5);
+      const playerId = players[seat];
+      const currency = i % 5 === 0 ? 'EUR' : i % 3 === 0 ? 'GBP' : 'USD';
+      const winAmount = String(seatBase[seat] + i * 7 + seat * 3);
       await this.scoring.applySettled(
         {
           betId,

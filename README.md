@@ -94,7 +94,8 @@ npm run producer -- demo
 | --- | --- | --- | --- |
 | GET | `/` | — | Local sim UI (static) |
 | GET | `/leaderboard` | `X-Player-Id` (UUID); optional `X-Api-Key` | Top-100 + `me` |
-| GET | `/health` | — | Liveness |
+| GET | `/health` | — | Readiness (Postgres/Rabbit/Redis); 503 if DB down |
+| GET | `/health/live` | — | Liveness |
 | GET | `/metrics` | — | In-process counters / latency |
 | POST | `/sim/settle` | JSON body; optional `X-Api-Key` | Apply settle (demo) |
 | POST | `/sim/rollback` | JSON body; optional `X-Api-Key` | Apply rollback (demo) |
