@@ -70,10 +70,12 @@ if find . -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.j
   fi
 fi
 
-# Real env files
+# Tracked env files only — a gitignored local .env is expected for development.
 while IFS= read -r f; do
-  echo "Found env file that should not be committed: $f"
-  fail=1
+  if git ls-files --error-unmatch "$f" >/dev/null 2>&1; then
+    echo "Found tracked env file that should not be committed: $f"
+    fail=1
+  fi
 done < <(find . \( -name '.env' -o -name '.env.local' -o -name '.env.production' -o -name '.env.development' \) -not -name '.env.example')
 
 # Unexpected Windows binaries
