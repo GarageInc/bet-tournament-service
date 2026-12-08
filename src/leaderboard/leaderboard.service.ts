@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AppConfig } from '../config/configuration';
 import { PrismaService } from '../prisma/prisma.service';
 
 export type LeaderboardEntry = {
@@ -14,12 +16,17 @@ export type LeaderboardResponse = {
 
 @Injectable()
 export class LeaderboardService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService<AppConfig, true>,
+  ) {}
 
   async getLeaderboard(playerId: string): Promise<LeaderboardResponse> {
+    const topN = this.config.get('leaderboardTopN', { infer: true });
+
     const topRows = await this.prisma.playerScore.findMany({
       orderBy: [{ points: 'desc' }, { playerId: 'asc' }],
-      take: 100,
+      take: topN,
       select: { playerId: true, points: true },
     });
 
@@ -38,29 +45,28 @@ export class LeaderboardService {
       return { top, me: null };
     }
 
-    // Competition rank: 1 + number of players strictly ahead
-    // (more points, or same points with lexicographically smaller playerId).
-    const ahead = await this.prisma.$queryRaw<[{ cnt: bigint }]>`
-      SELECT COUNT(*)::bigint AS cnt
-      FROM player_scores
-      WHERE points > ${meScore.points}
-         OR (points = ${meScore.points} AND player_id < ${playerId}::uuid)
-    `;
-
-    const rank = Number(ahead[0].cnt) + 1;
+    // Competition rank via Prisma (no raw SQL): 1 + players strictly ahead.
+    const ahead = await this.prisma.playerScore.count({
+      where: {
+        OR: [
+          { points: { gt: meScore.points } },
+          {
+            AND: [
+              { points: meScore.points },
+              { playerId: { lt: playerId } },
+            ],
+          },
+        ],
+      },
+    });
 
     return {
       top,
       me: {
-        rank,
+        rank: ahead + 1,
         playerId: meScore.playerId,
         points: meScore.points.toString(),
       },
     };
-  }
-
-  /** Health/debug helper — not exposed publicly. */
-  async countPlayers(): Promise<number> {
-    return this.prisma.playerScore.count();
   }
 }

@@ -1,10 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import amqp from 'amqplib';
 import { randomUUID } from 'crypto';
 import { AppConfig } from '../config/configuration';
 import { LeaderboardService } from '../leaderboard/leaderboard.service';
-import { ROUTING_ROLLBACK, ROUTING_SETTLED } from '../scoring/events';
+import {
+  rollbackMessageId,
+  settleMessageId,
+} from '../messaging/message-id';
+import { RabbitPublisherService } from '../messaging/rabbit-publisher.service';
+import {
+  ROUTING_ROLLBACK,
+  ROUTING_SETTLED,
+} from '../scoring/events';
 import { ScoringService } from '../scoring/scoring.service';
 import { SimDemoDto, SimRollbackDto, SimSettleDto } from './sim.dto';
 
@@ -15,6 +22,7 @@ export class SimService {
   constructor(
     private readonly scoring: ScoringService,
     private readonly leaderboard: LeaderboardService,
+    private readonly publisher: RabbitPublisherService,
     private readonly config: ConfigService<AppConfig, true>,
   ) {}
 
@@ -30,8 +38,11 @@ export class SimService {
       settledAt,
     };
 
-    const result = await this.scoring.applySettled(event);
-    await this.publishSafe(ROUTING_SETTLED, event, `settle:${betId}`);
+    const result = await this.scoring.applySettled(event, {
+      messageId: settleMessageId(betId),
+      routingKey: ROUTING_SETTLED,
+    });
+    await this.maybePublish(ROUTING_SETTLED, event, settleMessageId(betId));
 
     return {
       event,
@@ -46,11 +57,14 @@ export class SimService {
       playerId: dto.playerId,
       settledAt: new Date().toISOString(),
     };
-    const result = await this.scoring.applyRollback(event);
-    await this.publishSafe(
+    const result = await this.scoring.applyRollback(event, {
+      messageId: rollbackMessageId(dto.betId),
+      routingKey: ROUTING_ROLLBACK,
+    });
+    await this.maybePublish(
       ROUTING_ROLLBACK,
       event,
-      `rollback:${dto.betId}:${Date.now()}`,
+      rollbackMessageId(dto.betId),
     );
 
     return {
@@ -78,14 +92,20 @@ export class SimService {
       const playerId = players[i % players.length];
       const currency = i % 4 === 0 ? 'EUR' : 'USD';
       const winAmount = String(10 + i * 5);
-      await this.scoring.applySettled({
-        betId,
-        playerId,
-        currency,
-        stake: '10',
-        winAmount,
-        settledAt: new Date().toISOString(),
-      });
+      await this.scoring.applySettled(
+        {
+          betId,
+          playerId,
+          currency,
+          stake: '10',
+          winAmount,
+          settledAt: new Date().toISOString(),
+        },
+        {
+          messageId: settleMessageId(betId),
+          routingKey: ROUTING_SETTLED,
+        },
+      );
       const row: (typeof applied)[number] = {
         betId,
         playerId,
@@ -93,7 +113,13 @@ export class SimService {
         currency,
       };
       if (i === Math.floor(count / 2)) {
-        await this.scoring.applyRollback({ betId, playerId });
+        await this.scoring.applyRollback(
+          { betId, playerId },
+          {
+            messageId: rollbackMessageId(betId),
+            routingKey: ROUTING_ROLLBACK,
+          },
+        );
         row.rolledBack = true;
       }
       applied.push(row);
@@ -109,26 +135,17 @@ export class SimService {
     return { players, applied, boards };
   }
 
-  private async publishSafe(
+  private async maybePublish(
     routingKey: string,
     payload: unknown,
     messageId: string,
   ): Promise<void> {
+    if (!this.config.get('simPublishToRabbit', { infer: true })) {
+      return;
+    }
     try {
-      const url = this.config.get('rabbitmqUrl', { infer: true });
-      const exchange = this.config.get('rabbitmqExchange', { infer: true });
-      const conn = await amqp.connect(url);
-      const ch = await conn.createChannel();
-      await ch.assertExchange(exchange, 'topic', { durable: true });
-      ch.publish(exchange, routingKey, Buffer.from(JSON.stringify(payload)), {
-        contentType: 'application/json',
-        deliveryMode: 2,
-        messageId,
-      });
-      await ch.close();
-      await conn.close();
+      await this.publisher.publish(routingKey, payload, messageId);
     } catch (err) {
-      // UI scoring already applied in DB; broker mirror is best-effort for demos.
       this.logger.warn(`sim publish skipped: ${String(err)}`);
     }
   }

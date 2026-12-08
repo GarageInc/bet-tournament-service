@@ -32,15 +32,16 @@ Questions that came up while building the interview task, and the choices made.
 **Decision:**
 
 - `bet_ledger.bet_id` primary key — one logical settle outcome per bet.
-- `processed_messages.message_id` — Rabbit `messageId` or content hash so duplicate deliveries ack without double work.
-- Ack **after** successful DB commit (+ processed_messages insert).
+- `processed_messages.message_id` — written **in the same Prisma transaction** as ledger/score mutations.
+- Stable ids: `settle:${betId}`, `rollback:${betId}` (no timestamps).
+- Ack only after that transaction commits. Incomplete rollback (no ledger row, no `playerId`) is **not** marked — nack to DLQ.
 
-**Why:** RabbitMQ at-least-once + crash between write and ack must not double-count.
+**Why:** RabbitMQ at-least-once + crash between write and ack must not double-count; marker outside the txn raced under prefetch.
 
 ## 5. Isolation level
 
-**Decision:** `SERIALIZABLE` transactions for settle/rollback.  
-**Why:** concurrent settle+rollback or duplicate workers must not corrupt aggregates. Transient serialization failures → nack+requeue.
+**Decision:** `READ COMMITTED` + bounded in-process retry on Prisma `P2034` / `P2002`.  
+**Why:** score updates are commutative increments; `SERIALIZABLE` aborted concurrent same-player settles into the DLQ. Ledger PK + retries preserve idempotency without SSI abort storms.
 
 ## 6. Leaderboard at “millions of users”
 
@@ -50,7 +51,7 @@ Questions that came up while building the interview task, and the choices made.
 
 - Aggregate table `player_scores(player_id, points)` with index `(points DESC, player_id ASC)`.
 - Top-100: index-only friendly `ORDER BY … LIMIT 100`.
-- Player rank: `COUNT(*)` of rows strictly ahead (same tie-break as sort). Cheap with the composite index for typical score distributions; for extreme hot-path scale, add Redis ZSET as a cache (noted below).
+- Player rank: Prisma `playerScore.count` of rows strictly ahead (same tie-break as sort) — no raw SQL. Fine for typical sizes; for extreme hot-path scale, add Redis ZSET (noted below).
 
 **Why:** task stack is NestJS + PostgreSQL + RabbitMQ — do not force Redis for the take-home. Design keeps a single write path so a Redis projection can be added without changing event semantics.
 
@@ -78,8 +79,9 @@ Questions that came up while building the interview task, and the choices made.
 - Validate event payloads with Zod before mutation.
 - No open admin routes; producer is a CLI, not a public HTTP publish API.
 - Secrets only via env; `.env` gitignored; hooks/scans from boilerplate retained.
-- Prefetch capped (`RABBITMQ_PREFETCH`) so consumers do not overload DB.
-- Invalid messages go to DLQ (no infinite requeue of poison).
+- Prefetch capped (`RABBITMQ_PREFETCH`, default 10) so consumers do not overload DB.
+- Invalid / incomplete messages go to DLQ (`x-max-length`); transient DB conflicts retry in-process then requeue.
+- `/sim` applies scoring in-process; Rabbit mirror is opt-in (`SIM_PUBLISH_TO_RABBIT`) via a long-lived publisher.
 
 ## 10. What we explicitly did not build
 

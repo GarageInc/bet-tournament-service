@@ -9,6 +9,10 @@
 import amqp from 'amqplib';
 import { randomUUID } from 'crypto';
 import {
+  rollbackMessageId,
+  settleMessageId,
+} from '../messaging/message-id';
+import {
   ROUTING_ROLLBACK,
   ROUTING_SETTLED,
 } from '../scoring/events';
@@ -65,7 +69,7 @@ async function main() {
       winAmount: String(args.win ?? '10'),
       settledAt: now,
     };
-    await publish(ROUTING_SETTLED, payload, `settle:${betId}`);
+    await publish(ROUTING_SETTLED, payload, settleMessageId(betId));
     return;
   }
 
@@ -80,7 +84,7 @@ async function main() {
       playerId: args.player ? String(args.player) : undefined,
       settledAt: now,
     };
-    await publish(ROUTING_ROLLBACK, payload, `rollback:${betId}:${Date.now()}`);
+    await publish(ROUTING_ROLLBACK, payload, rollbackMessageId(betId));
     return;
   }
 
@@ -100,13 +104,13 @@ async function main() {
           winAmount: win,
           settledAt: now,
         },
-        `settle:${betId}`,
+        settleMessageId(betId),
       );
       if (i === 7) {
         await publish(
           ROUTING_ROLLBACK,
           { betId, playerId, settledAt: now },
-          `rollback:${betId}`,
+          rollbackMessageId(betId),
         );
       }
     }

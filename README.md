@@ -104,10 +104,11 @@ npm run producer -- demo
 
 ## Reliability & scale notes
 
-- Ledger keyed by `betId`; processed message ids for at-least-once consumers.
-- Serializable transactions on settle/rollback.
-- Prefetch limit; durable queues; DLX/DLQ for poison messages.
-- Leaderboard index `(points DESC, player_id ASC)`; Redis ZSET documented as optional next step in DECISIONS.md.
+- Ledger keyed by `betId`; `processed_messages` written in the **same** transaction as score changes.
+- `READ COMMITTED` + bounded retries on write conflicts (`P2034` / `P2002`).
+- Prefetch default 10; durable queues; DLX/DLQ (`x-max-length`) for poison / incomplete messages.
+- Leaderboard via Prisma (top-N + count-ahead rank); Redis ZSET optional next step in DECISIONS.md.
+- Domain decisions live in pure `ledger-decision` (unit-tested); no raw SQL in scoring/leaderboard paths.
 
 ## Checks
 

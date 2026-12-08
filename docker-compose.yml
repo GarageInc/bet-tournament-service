@@ -49,7 +49,10 @@ services:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
       RABBITMQ_EXCHANGE: bets
       RABBITMQ_QUEUE: tournament.bets
-      RABBITMQ_PREFETCH: 50
+      RABBITMQ_PREFETCH: 10
+      DB_WRITE_MAX_ATTEMPTS: 5
+      LEADERBOARD_TOP_N: 100
+      SIM_PUBLISH_TO_RABBIT: "false"
       FX_TO_USD: '{"USD":"1","EUR":"1.08","GBP":"1.27","RUB":"0.011"}'
     command: sh -c "npx prisma generate && npm run start:dev"
     ports:

@@ -38,7 +38,7 @@ docker compose up -d postgres rabbitmq
 
 1. **No float money** — `decimal.js` + Prisma `Decimal`; points are `bigint`.
 2. **Idempotent settle/rollback** — `bet_ledger.bet_id` is the truth; duplicates are no-ops.
-3. **Ack after commit** — never ack Rabbit messages before durable scoring succeeds.
+3. **Ack after commit** — `processed_messages` lands in the same Prisma txn as ledger/score; never ack before that commit.
 4. **No invented FX** — unknown currency fails the message (DLQ), does not guess a rate.
 5. **Leaderboard ties** — order `points DESC, player_id ASC`; rank uses the same rule.
 6. **Secrets** — only env; never commit `.env`.

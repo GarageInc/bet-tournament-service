@@ -44,6 +44,37 @@ jobs:
         if: steps.cargo.outputs.present != 'true'
         run: echo "No Cargo.toml — rust-check skipped"
 
+  unit-and-db-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tournament
+          POSTGRES_PASSWORD: tournament
+          POSTGRES_DB: tournament
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tournament -d tournament"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://tournament:tournament@localhost:5432/tournament?schema=public
+      RABBITMQ_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npm run typecheck
+      - run: npm test
+
   agent-control-plane:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'

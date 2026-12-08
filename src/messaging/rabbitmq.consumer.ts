@@ -6,9 +6,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import amqp, { Channel, ChannelModel, ConsumeMessage } from 'amqplib';
-import { createHash } from 'crypto';
+import { isTransientBrokerFailure } from '../common/prisma-errors';
 import { AppConfig } from '../config/configuration';
-import { PrismaService } from '../prisma/prisma.service';
 import {
   ROUTING_ROLLBACK,
   ROUTING_SETTLED,
@@ -16,6 +15,10 @@ import {
   betSettledSchema,
 } from '../scoring/events';
 import { ScoringService } from '../scoring/scoring.service';
+import {
+  isKnownRoutingKey,
+  messageIdFromConsume,
+} from './message-id';
 
 @Injectable()
 export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
@@ -23,11 +26,11 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
   private connection: ChannelModel | null = null;
   private channel: Channel | null = null;
   private shuttingDown = false;
+  private connectGeneration = 0;
 
   constructor(
     private readonly config: ConfigService<AppConfig, true>,
     private readonly scoring: ScoringService,
-    private readonly prisma: PrismaService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -40,24 +43,39 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     this.shuttingDown = true;
+    this.connectGeneration += 1;
+    await this.closeQuietly();
+  }
+
+  private async closeQuietly(): Promise<void> {
     try {
       await this.channel?.close();
+    } catch {
+      // ignore
+    }
+    try {
       await this.connection?.close();
     } catch {
-      // ignore shutdown errors
+      // ignore
     }
+    this.channel = null;
+    this.connection = null;
   }
 
   private async connectWithRetry(attempt = 1): Promise<void> {
     if (this.shuttingDown) return;
+    const generation = ++this.connectGeneration;
     const url = this.config.get('rabbitmqUrl', { infer: true });
+
+    await this.closeQuietly();
+
     try {
       this.connection = await amqp.connect(url);
       this.connection.on('error', (err) => {
         this.logger.error(`RabbitMQ connection error: ${String(err)}`);
       });
       this.connection.on('close', () => {
-        if (this.shuttingDown) return;
+        if (this.shuttingDown || generation !== this.connectGeneration) return;
         this.logger.warn('RabbitMQ connection closed; reconnecting…');
         this.channel = null;
         this.connection = null;
@@ -75,6 +93,8 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
       await this.channel.assertExchange(`${exchange}.dlx`, 'topic', {
         durable: true,
       });
+      // Keep DLQ args stable across deploys (changing x-max-length on an
+      // existing queue makes RabbitMQ reject assertQueue).
       await this.channel.assertQueue(`${queue}.dlq`, { durable: true });
       await this.channel.bindQueue(`${queue}.dlq`, `${exchange}.dlx`, '#');
       await this.channel.assertQueue(queue, {
@@ -101,21 +121,10 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
         `RabbitMQ connect failed (attempt ${attempt}): ${String(err)}; retry in ${delay}ms`,
       );
       setTimeout(() => {
+        if (generation !== this.connectGeneration) return;
         void this.connectWithRetry(attempt + 1);
       }, delay);
     }
-  }
-
-  private messageId(msg: ConsumeMessage, routingKey: string): string {
-    const propId = msg.properties.messageId as string | undefined;
-    if (propId && propId.length > 0 && propId.length <= 128) {
-      return propId;
-    }
-    return createHash('sha256')
-      .update(routingKey)
-      .update(msg.content)
-      .digest('hex')
-      .slice(0, 64);
   }
 
   private async handleMessage(msg: ConsumeMessage): Promise<void> {
@@ -123,59 +132,49 @@ export class RabbitMqConsumer implements OnModuleInit, OnModuleDestroy {
     if (!ch) return;
 
     const routingKey = msg.fields.routingKey;
-    const messageId = this.messageId(msg, routingKey);
+    const messageId = messageIdFromConsume(msg, routingKey);
 
     try {
-      const already = await this.prisma.processedMessage.findUnique({
-        where: { messageId },
-      });
-      if (already) {
-        ch.ack(msg);
-        return;
-      }
-
-      const raw = JSON.parse(msg.content.toString('utf8')) as unknown;
-
-      if (routingKey === ROUTING_SETTLED) {
-        const event = betSettledSchema.parse(raw);
-        const result = await this.scoring.applySettled(event);
-        this.logger.debug(`settle ${event.betId}: ${result.outcome}`);
-      } else if (routingKey === ROUTING_ROLLBACK) {
-        const event = betRollbackSchema.parse(raw);
-        const result = await this.scoring.applyRollback(event);
-        this.logger.debug(`rollback ${event.betId}: ${result.outcome}`);
-      } else {
+      if (!isKnownRoutingKey(routingKey)) {
         this.logger.warn(`Unknown routing key ${routingKey}; acking`);
         ch.ack(msg);
         return;
       }
 
-      try {
-        await this.prisma.processedMessage.create({
-          data: { messageId, routingKey },
-        });
-      } catch {
-        // Unique violation → another worker recorded it; still safe to ack.
+      const raw = JSON.parse(msg.content.toString('utf8')) as unknown;
+      const options = { messageId, routingKey };
+
+      if (routingKey === ROUTING_SETTLED) {
+        const event = betSettledSchema.parse(raw);
+        const result = await this.scoring.applySettled(event, options);
+        this.logger.debug(`settle ${event.betId}: ${result.outcome}`);
+      } else {
+        const event = betRollbackSchema.parse(raw);
+        const result = await this.scoring.applyRollback(event, options);
+        this.logger.debug(`rollback ${event.betId}: ${result.outcome}`);
+
+        // Incomplete rollback cannot be retried usefully without playerId —
+        // park in DLQ instead of marking processed.
+        if (
+          result.outcome === 'ignored' &&
+          result.reason === 'rollback before settle without playerId'
+        ) {
+          ch.nack(msg, false, false);
+          return;
+        }
       }
+
       ch.ack(msg);
     } catch (err) {
       this.logger.error(
         `Failed message ${messageId} (${routingKey}): ${String(err)}`,
       );
-      const requeue = isTransient(err);
-      ch.nack(msg, false, requeue);
+      const requeue = isTransientBrokerFailure(err);
+      try {
+        ch.nack(msg, false, requeue);
+      } catch (nackErr) {
+        this.logger.error(`nack failed: ${String(nackErr)}`);
+      }
     }
   }
-}
-
-function isTransient(err: unknown): boolean {
-  const msg = String(err);
-  return (
-    msg.includes('P1001') ||
-    msg.includes('P1017') ||
-    msg.includes('serialization') ||
-    msg.includes('could not serialize') ||
-    msg.includes('ECONNREFUSED') ||
-    msg.includes('timeout')
-  );
 }
