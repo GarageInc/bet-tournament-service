@@ -23,7 +23,9 @@ npx prisma migrate deploy
 npm run start:dev
 ```
 
-In another terminal:
+Open the local sim UI: [http://localhost:3000/](http://localhost:3000/)
+
+Or drive events from the CLI:
 
 ```bash
 npm run producer -- demo
@@ -37,6 +39,18 @@ docker compose up --build
 ```
 
 RabbitMQ UI: http://localhost:15672 (guest/guest). Postgres on host port **5433**.
+
+## Local sim UI
+
+Static panel at `/` calls the same scoring path as Rabbit consumers:
+
+| Method | Path | Description |
+| --- | --- | --- |
+| POST | `/sim/settle` | Apply settle + optional broker mirror |
+| POST | `/sim/rollback` | Apply rollback + optional broker mirror |
+| POST | `/sim/demo` | Seed a few players / bets (includes one rollback) |
+
+Walkthrough screenshots: [docs/demo/](./docs/demo/).
 
 ## Event schema
 
@@ -78,8 +92,15 @@ npm run producer -- demo
 
 | Method | Path | Headers | Description |
 | --- | --- | --- | --- |
+| GET | `/` | — | Local sim UI (static) |
 | GET | `/leaderboard` | `X-Player-Id` (UUID) | Top-100 + `me` |
 | GET | `/health` | — | Liveness |
+| POST | `/sim/settle` | JSON body | Apply settle (demo) |
+| POST | `/sim/rollback` | JSON body | Apply rollback (demo) |
+| POST | `/sim/demo` | `{ "mode": "quick"\|"full" }` | Seed demo data |
+
+![Local sim walkthrough](./docs/demo/walkthrough.gif)
+
 
 ## Reliability & scale notes
 

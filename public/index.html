@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bet Tournament — Local Sim</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --ink: #0e1412;
+        --paper: #e8efe8;
+        --panel: rgba(14, 20, 18, 0.78);
+        --line: rgba(196, 232, 170, 0.22);
+        --mint: #b8f06a;
+        --amber: #ffbf47;
+        --rose: #ff6b7a;
+        --mist: #9bb0a4;
+        --glow: rgba(184, 240, 106, 0.18);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--paper);
+        font-family: "IBM Plex Mono", ui-monospace, monospace;
+        background:
+          radial-gradient(1200px 600px at 10% -10%, #1d3a28 0%, transparent 55%),
+          radial-gradient(900px 500px at 100% 0%, #2a2410 0%, transparent 50%),
+          linear-gradient(160deg, #07110d 0%, #0e1412 45%, #121a16 100%);
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background-image: linear-gradient(
+            rgba(184, 240, 106, 0.03) 1px,
+            transparent 1px
+          ),
+          linear-gradient(90deg, rgba(184, 240, 106, 0.03) 1px, transparent 1px);
+        background-size: 48px 48px;
+        mask-image: radial-gradient(circle at 50% 20%, black, transparent 75%);
+      }
+
+      .wrap {
+        position: relative;
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 40px 20px 64px;
+      }
+
+      header {
+        display: grid;
+        gap: 10px;
+        margin-bottom: 28px;
+      }
+
+      .brand {
+        font-family: Syne, sans-serif;
+        font-weight: 800;
+        font-size: clamp(2rem, 5vw, 3.4rem);
+        letter-spacing: -0.04em;
+        line-height: 0.95;
+      }
+
+      .brand span {
+        color: var(--mint);
+      }
+
+      .lede {
+        max-width: 52ch;
+        color: var(--mist);
+        font-size: 0.92rem;
+        line-height: 1.55;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 18px;
+      }
+
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 18px;
+        backdrop-filter: blur(10px);
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 20px 50px rgba(0, 0, 0, 0.35);
+      }
+
+      .panel h2 {
+        margin: 0 0 14px;
+        font-family: Syne, sans-serif;
+        font-size: 1.15rem;
+        letter-spacing: -0.02em;
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      label {
+        display: grid;
+        gap: 6px;
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--mist);
+        margin-bottom: 10px;
+      }
+
+      input,
+      select {
+        width: 100%;
+        border: 1px solid var(--line);
+        background: rgba(0, 0, 0, 0.35);
+        color: var(--paper);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font: inherit;
+        font-size: 0.9rem;
+      }
+
+      input:focus,
+      select:focus {
+        outline: 2px solid rgba(184, 240, 106, 0.35);
+        border-color: var(--mint);
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 6px;
+      }
+
+      button {
+        border: 0;
+        border-radius: 999px;
+        padding: 10px 16px;
+        font: inherit;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+      }
+
+      button:hover {
+        transform: translateY(-1px);
+      }
+
+      button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+        transform: none;
+      }
+
+      .btn-primary {
+        background: var(--mint);
+        color: var(--ink);
+        box-shadow: 0 0 24px var(--glow);
+      }
+
+      .btn-amber {
+        background: var(--amber);
+        color: var(--ink);
+      }
+
+      .btn-ghost {
+        background: transparent;
+        color: var(--paper);
+        border: 1px solid var(--line);
+      }
+
+      .btn-rose {
+        background: var(--rose);
+        color: #1a070a;
+      }
+
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 12px 0 0;
+      }
+
+      .chip {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 6px 10px;
+        font-size: 0.75rem;
+        color: var(--mist);
+      }
+
+      .chip strong {
+        color: var(--mint);
+        font-weight: 600;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+      }
+
+      th,
+      td {
+        text-align: left;
+        padding: 10px 8px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      th {
+        color: var(--mist);
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-weight: 500;
+      }
+
+      tr.me td {
+        color: var(--mint);
+      }
+
+      .empty {
+        color: var(--mist);
+        padding: 18px 4px;
+      }
+
+      .log {
+        margin-top: 18px;
+        max-height: 220px;
+        overflow: auto;
+        font-size: 0.78rem;
+        line-height: 1.45;
+        color: var(--mist);
+        white-space: pre-wrap;
+        border-top: 1px solid var(--line);
+        padding-top: 12px;
+      }
+
+      .pulse {
+        animation: pulse 0.45s ease;
+      }
+
+      @keyframes pulse {
+        from {
+          box-shadow: 0 0 0 0 rgba(184, 240, 106, 0.45);
+        }
+        to {
+          box-shadow: 0 0 0 18px rgba(184, 240, 106, 0);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="brand">Bet Tournament <span>Sim</span></div>
+        <p class="lede">
+          Local demo panel. Settle and rollback bets against the real Nest
+          scoring path, then watch the leaderboard update. No cloud deploy.
+        </p>
+      </header>
+
+      <div class="grid">
+        <section class="panel" id="controls">
+          <h2>Controls</h2>
+          <div class="row">
+            <label>
+              Player ID
+              <input id="playerId" spellcheck="false" />
+            </label>
+            <label>
+              Bet ID
+              <input id="betId" spellcheck="false" placeholder="auto on settle" />
+            </label>
+          </div>
+          <div class="row">
+            <label>
+              Currency
+              <select id="currency">
+                <option>USD</option>
+                <option>EUR</option>
+                <option>GBP</option>
+                <option>RUB</option>
+              </select>
+            </label>
+            <label>
+              Stake
+              <input id="stake" value="10" />
+            </label>
+          </div>
+          <label>
+            Win amount
+            <input id="winAmount" value="25.5" />
+          </label>
+          <div class="actions">
+            <button class="btn-primary" id="settleBtn" type="button">Settle</button>
+            <button class="btn-rose" id="rollbackBtn" type="button">Rollback</button>
+            <button class="btn-amber" id="demoBtn" type="button">Run demo</button>
+            <button class="btn-ghost" id="refreshBtn" type="button">Refresh board</button>
+            <button class="btn-ghost" id="newPlayerBtn" type="button">New player</button>
+          </div>
+          <div class="meta">
+            <div class="chip">API <strong id="apiStatus">…</strong></div>
+            <div class="chip">Last outcome <strong id="lastOutcome">—</strong></div>
+            <div class="chip">Points Δ <strong id="lastDelta">—</strong></div>
+          </div>
+          <div class="log" id="log">Ready.</div>
+        </section>
+
+        <section class="panel" id="boardPanel">
+          <h2>Leaderboard</h2>
+          <div id="meBox" class="chip" style="display: inline-block; margin-bottom: 12px">
+            me: —
+          </div>
+          <div id="board">
+            <div class="empty">No scores yet. Settle a bet or run the demo.</div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+
+      function uuid() {
+        if (crypto.randomUUID) return crypto.randomUUID();
+        return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+          const r = (Math.random() * 16) | 0;
+          const v = c === "x" ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
+      }
+
+      function log(msg, data) {
+        const line =
+          `[${new Date().toLocaleTimeString()}] ${msg}` +
+          (data ? `\n${JSON.stringify(data, null, 2)}` : "");
+        const el = $("log");
+        el.textContent = line + "\n\n" + el.textContent;
+      }
+
+      function setBusy(busy) {
+        ["settleBtn", "rollbackBtn", "demoBtn", "refreshBtn", "newPlayerBtn"].forEach(
+          (id) => {
+            $(id).disabled = busy;
+          },
+        );
+      }
+
+      function shortId(id) {
+        return id ? `${id.slice(0, 8)}…` : "—";
+      }
+
+      function renderBoard(payload) {
+        const board = $("board");
+        const meBox = $("meBox");
+        if (!payload || !payload.top || payload.top.length === 0) {
+          board.innerHTML =
+            '<div class="empty">No scores yet. Settle a bet or run the demo.</div>';
+          meBox.textContent = "me: —";
+          return;
+        }
+
+        const meId = payload.me?.playerId;
+        meBox.textContent = payload.me
+          ? `me: #${payload.me.rank} · ${payload.me.points} pts · ${shortId(payload.me.playerId)}`
+          : "me: not on board";
+
+        const rows = payload.top
+          .slice(0, 12)
+          .map((row) => {
+            const mine = row.playerId === meId ? " class=\"me\"" : "";
+            return `<tr${mine}><td>${row.rank}</td><td title="${row.playerId}">${shortId(row.playerId)}</td><td>${row.points}</td></tr>`;
+          })
+          .join("");
+
+        board.innerHTML = `<table><thead><tr><th>#</th><th>Player</th><th>Points</th></tr></thead><tbody>${rows}</tbody></table>`;
+        $("boardPanel").classList.remove("pulse");
+        void $("boardPanel").offsetWidth;
+        $("boardPanel").classList.add("pulse");
+      }
+
+      async function api(path, opts) {
+        const res = await fetch(path, {
+          headers: { "Content-Type": "application/json", ...(opts?.headers || {}) },
+          ...opts,
+        });
+        const text = await res.text();
+        let body;
+        try {
+          body = text ? JSON.parse(text) : null;
+        } catch {
+          body = { raw: text };
+        }
+        if (!res.ok) {
+          throw new Error(body?.message ? JSON.stringify(body.message) : res.statusText);
+        }
+        return body;
+      }
+
+      async function refreshBoard() {
+        const playerId = $("playerId").value.trim();
+        if (!playerId) return;
+        const data = await api("/leaderboard", {
+          method: "GET",
+          headers: { "X-Player-Id": playerId },
+        });
+        renderBoard(data);
+        return data;
+      }
+
+      async function settle() {
+        setBusy(true);
+        try {
+          const body = {
+            playerId: $("playerId").value.trim(),
+            currency: $("currency").value,
+            stake: $("stake").value.trim(),
+            winAmount: $("winAmount").value.trim(),
+          };
+          const betId = $("betId").value.trim();
+          if (betId) body.betId = betId;
+          const data = await api("/sim/settle", {
+            method: "POST",
+            body: JSON.stringify(body),
+          });
+          $("betId").value = data.event.betId;
+          $("lastOutcome").textContent = data.result.outcome;
+          $("lastDelta").textContent = data.result.pointsDelta ?? "—";
+          renderBoard(data.leaderboard);
+          log("settle", data);
+        } catch (err) {
+          log("settle failed", { error: String(err) });
+          $("lastOutcome").textContent = "error";
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function rollback() {
+        setBusy(true);
+        try {
+          const betId = $("betId").value.trim();
+          if (!betId) throw new Error("betId required");
+          const data = await api("/sim/rollback", {
+            method: "POST",
+            body: JSON.stringify({
+              betId,
+              playerId: $("playerId").value.trim(),
+            }),
+          });
+          $("lastOutcome").textContent = data.result.outcome;
+          $("lastDelta").textContent = data.result.pointsDelta ?? "—";
+          if (data.leaderboard) renderBoard(data.leaderboard);
+          log("rollback", data);
+        } catch (err) {
+          log("rollback failed", { error: String(err) });
+          $("lastOutcome").textContent = "error";
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function runDemo() {
+        setBusy(true);
+        try {
+          const data = await api("/sim/demo", {
+            method: "POST",
+            body: JSON.stringify({ mode: "quick" }),
+          });
+          const first = data.players[0];
+          $("playerId").value = first;
+          $("betId").value = data.applied.find((x) => !x.rolledBack)?.betId || "";
+          $("lastOutcome").textContent = "demo";
+          $("lastDelta").textContent = String(data.applied.length);
+          renderBoard(data.boards[0].board);
+          log("demo seeded", {
+            players: data.players,
+            applied: data.applied.length,
+            rolledBack: data.applied.filter((x) => x.rolledBack).length,
+          });
+        } catch (err) {
+          log("demo failed", { error: String(err) });
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function boot() {
+        $("playerId").value = uuid();
+        try {
+          const health = await api("/health");
+          $("apiStatus").textContent = health.ok ? "up" : "down";
+        } catch {
+          $("apiStatus").textContent = "down";
+        }
+        $("settleBtn").addEventListener("click", settle);
+        $("rollbackBtn").addEventListener("click", rollback);
+        $("demoBtn").addEventListener("click", runDemo);
+        $("refreshBtn").addEventListener("click", () =>
+          refreshBoard().catch((err) => log("refresh failed", { error: String(err) })),
+        );
+        $("newPlayerBtn").addEventListener("click", () => {
+          $("playerId").value = uuid();
+          $("betId").value = "";
+          log("new player id", { playerId: $("playerId").value });
+        });
+      }
+
+      boot();
+    </script>
+  </body>
+</html>

@@ -5,6 +5,7 @@ import { LeaderboardModule } from './leaderboard/leaderboard.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ScoringModule } from './scoring/scoring.module';
+import { SimModule } from './sim/sim.module';
 
 @Module({
   imports: [
@@ -16,6 +17,8 @@ import { ScoringModule } from './scoring/scoring.module';
     ScoringModule,
     MessagingModule,
     LeaderboardModule,
+    SimModule,
   ],
 })
 export class AppModule {}
+
