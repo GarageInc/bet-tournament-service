@@ -1,0 +1,16 @@
+# Require human review for agent control plane and CI gates.
+# Replace @GarageInc with your team/user handles as needed.
+
+.claude/settings.json @GarageInc
+.claude/hooks/ @GarageInc
+.claude/rules/safe-code.md @GarageInc
+.claude/rules/safe-shipping.md @GarageInc
+.cursor/rules/safe-code.mdc @GarageInc
+.cursor/rules/safe-shipping.mdc @GarageInc
+.github/workflows/ @GarageInc
+.github/CODEOWNERS @GarageInc
+scripts/secret-scan.sh @GarageInc
+scripts/unsafe-pattern-scan.sh @GarageInc
+scripts/pre-push-check.sh @GarageInc
+scripts/rust-check.sh @GarageInc
+.githooks/ @GarageInc

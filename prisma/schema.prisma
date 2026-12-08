@@ -1,0 +1,51 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// One row per betId — source of truth for settle/rollback idempotency.
+model BetLedger {
+  betId         String   @id @map("bet_id") @db.Uuid
+  playerId      String   @map("player_id") @db.Uuid
+  currency      String   @db.VarChar(16)
+  stake         Decimal  @db.Decimal(36, 18)
+  winAmount     Decimal  @map("win_amount") @db.Decimal(36, 18)
+  /// Integer tournament points awarded at settle (0 if rolled back or zero win).
+  pointsAwarded BigInt   @map("points_awarded")
+  status        BetStatus
+  settledAt     DateTime @map("settled_at") @db.Timestamptz(3)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([playerId])
+  @@index([status])
+  @@map("bet_ledger")
+}
+
+enum BetStatus {
+  SETTLED
+  ROLLED_BACK
+}
+
+/// Aggregated tournament score per player.
+model PlayerScore {
+  playerId  String   @id @map("player_id") @db.Uuid
+  points    BigInt   @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([points(sort: Desc), playerId(sort: Asc)], map: "player_scores_leaderboard_idx")
+  @@map("player_scores")
+}
+
+/// Optional outbox-style record of processed message ids for at-least-once delivery.
+model ProcessedMessage {
+  messageId   String   @id @map("message_id") @db.VarChar(128)
+  routingKey  String   @map("routing_key") @db.VarChar(64)
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(3)
+
+  @@map("processed_messages")
+}

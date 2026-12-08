@@ -1,0 +1,72 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+.bun/
+
+# Build
+dist/
+build/
+.next/
+out/
+.turbo/
+coverage/
+*.tsbuildinfo
+*.js.map
+
+# Nest / Prisma
+/generated/
+
+# Rust
+target/
+**/*.rs.bk
+Cargo.toml.orig
+
+# Env & secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+id_rsa*
+mnemonic*
+**/secrets/
+**/credentials/
+
+# Wallets / keystores
+**/keystore/
+**/wallets/
+*.wallet
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+
+# Logs / caches
+*.log
+npm-debug.log*
+yarn-debug.log*
+.cache/
+.eslintcache
+.parcel-cache/
+
+# Local scratch
+research_notes/
+reports/
+.venv/
+venv/
+__pycache__/
+
+# Mobile / native noise if added later
+ios/Pods/
+android/.gradle/
+*.jks
+*.keystore
+!debug.keystore

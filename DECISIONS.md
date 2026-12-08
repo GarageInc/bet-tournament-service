@@ -1,0 +1,89 @@
+# DECISIONS.md
+
+Questions that came up while building the interview task, and the choices made.
+
+## 1. What does “1 point per 1 USD won” mean for fractional amounts?
+
+**Options:** round half-up, ceil, floor, or store fractional points.
+
+**Decision:** floor (`Decimal.ROUND_DOWN`) after FX conversion to USD.  
+**Why:** tournament points are integers; flooring never invents a point from a fractional dollar. Documented in README. Configurable later if product wants bankers’ rounding.
+
+## 2. How is FX defined?
+
+**Options:** live FX API, DB table, env/config.
+
+**Decision:** `FX_TO_USD` JSON in config/env (defaults for USD/EUR/GBP/RUB).  
+**Why:** task said “курс из конфига”; no external network dependency; deterministic tests. Unknown currency → hard fail the message (nack → DLQ) so we do not invent rates.
+
+## 3. Event ordering: settle vs rollback
+
+**Options:** assume settle-before-rollback only; or handle both orders.
+
+**Decision:** handle both.
+
+- Settle then rollback → reverse the awarded points atomically.
+- Rollback before settle → write a `ROLLED_BACK` ledger row with 0 points (requires `playerId` on rollback); a later settle for the same `betId` is ignored.
+
+**Why:** at-least-once queues re-order under retry; “0 data loss / no invented points” requires not awarding after a known rollback.
+
+## 4. Idempotency / at-least-once delivery
+
+**Decision:**
+
+- `bet_ledger.bet_id` primary key — one logical settle outcome per bet.
+- `processed_messages.message_id` — Rabbit `messageId` or content hash so duplicate deliveries ack without double work.
+- Ack **after** successful DB commit (+ processed_messages insert).
+
+**Why:** RabbitMQ at-least-once + crash between write and ack must not double-count.
+
+## 5. Isolation level
+
+**Decision:** `SERIALIZABLE` transactions for settle/rollback.  
+**Why:** concurrent settle+rollback or duplicate workers must not corrupt aggregates. Transient serialization failures → nack+requeue.
+
+## 6. Leaderboard at “millions of users”
+
+**Options:** Redis ZSET, continuous rank column, Postgres only.
+
+**Decision (v1):** PostgreSQL only (matches required stack).
+
+- Aggregate table `player_scores(player_id, points)` with index `(points DESC, player_id ASC)`.
+- Top-100: index-only friendly `ORDER BY … LIMIT 100`.
+- Player rank: `COUNT(*)` of rows strictly ahead (same tie-break as sort). Cheap with the composite index for typical score distributions; for extreme hot-path scale, add Redis ZSET as a cache (noted below).
+
+**Why:** task stack is NestJS + PostgreSQL + RabbitMQ — do not force Redis for the take-home. Design keeps a single write path so a Redis projection can be added without changing event semantics.
+
+**Scale follow-ups (not implemented):** Redis ZINCRBY on settle/rollback; periodic reconcile from Postgres; read-through cache for top-100; partition/shard by tournament id if multi-tournament.
+
+## 7. Money types
+
+**Decision:** `DECIMAL(36,18)` in DB; `decimal.js` in app; points as `BIGINT`. Never JS `number` for FX math.  
+**Why:** fintech invariant from the agent boilerplate — float money is a vulnerability class.
+
+## 8. API shape
+
+**Decision:** `GET /leaderboard` with required `X-Player-Id` (UUID). Response:
+
+```json
+{ "top": [{"rank":1,"playerId":"…","points":"…"}], "me": {"rank":N,"playerId":"…","points":"…"} | null }
+```
+
+**Why:** top-100 + caller position in one round-trip; `points` as string to avoid JSON number precision issues for large aggregates.
+
+## 9. Security / abuse surface
+
+**Decisions:**
+
+- Validate event payloads with Zod before mutation.
+- No open admin routes; producer is a CLI, not a public HTTP publish API.
+- Secrets only via env; `.env` gitignored; hooks/scans from boilerplate retained.
+- Prefetch capped (`RABBITMQ_PREFETCH`) so consumers do not overload DB.
+- Invalid messages go to DLQ (no infinite requeue of poison).
+
+## 10. What we explicitly did not build
+
+- AuthN beyond trusting `X-Player-Id` (assumed edge gateway in real deployment).
+- Multi-tournament / seasons (single global ladder).
+- Live FX providers.
+- Redis leaderboard cache (documented as next scale step).

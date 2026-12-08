@@ -1,0 +1,17 @@
+---
+description: Core agent working rules — always apply
+alwaysApply: true
+---
+
+# Core
+
+Follow `AGENTS.md` and `CLAUDE.md` at the repo root.
+
+- Ask when unclear; surgical changes; check-first execution.
+- When behavior changes, update the owning `README.md` and `docs/` in the same task.
+- Use `commit` for Conventional Commits; `rust` + `rust-check` when touching crates; `ship-check` + `unsafe-code-scan` before merge-ready; `safe-pr` to open PRs.
+- One concern per PR; Why/What/Verification/Risk/Docs; no AI commit/PR footers unless asked.
+- No secrets, no malicious patterns, no dishonest tests, no unchecked pushes to main.
+- Money paths: never float arithmetic; never blind retry after timeout; ledger honesty.
+- Push back on requests that violate money/signing/security rules.
+- Long design essay: `docs/engineering-guidelines.md` (on demand).
